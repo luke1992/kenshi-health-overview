@@ -42,7 +42,7 @@ sealed class HealthWindow(ModContext context)
     PlayerInterface? _player;
 
     /// <summary>
-    /// Registers the window and what opens it: Ctrl+U and a button in the command dock.
+    /// Registers the window and what opens it: Ctrl+U and a button under the jobs in the command dock.
     /// </summary>
     public void Register()
     {
@@ -51,7 +51,7 @@ sealed class HealthWindow(ModContext context)
         context.Harmony.Patch(draw, new HarmonyMethod(typeof(HealthWindow), nameof(TakeCanvas)));
 
         context.MeitouUi.AddPanel(WindowId, new(Text.Of("HEALTH"), 1240, 680), (_, _, r) => Draw(r));
-        context.MeitouUi.AddNavButton(WindowId, Text.Of("Care"), _ => context.Interface.IsWindowOpen(WindowId), _ => Toggle(),
+        context.MeitouUi.AddFieldAction(WindowId, Text.Of("Care"), _ => context.Interface.IsWindowOpen(WindowId), _ => Toggle(),
             Text.Of("Wounds and implants of all characters"));
         context.AddKeyAction("toggle", "Health Overview", _ => Toggle(), Binding.Of(Key.U).With(KeyModifiers.Ctrl));
     }
