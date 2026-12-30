@@ -1,0 +1,7 @@
+{
+  "id": "health.overview",
+  "version": "0.1.0",
+  "apiVersion": 9,
+  "assemblies": ["HealthOverview.dll"],
+  "entry": "HealthOverview.HealthOverviewMod"
+}

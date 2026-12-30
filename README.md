@@ -1,0 +1,22 @@
+# Health Overview
+
+A code mod for [MeitouClient](https://github.com/VlcekM/MeitouClient) (not for the original Kenshi): the health of all your characters in one
+window, and the orders to get them well again.
+
+- **Everyone at a glance**: condition, blood, hunger, and every body part with its wounds, lost limbs and implants.
+- **Treat** sends the nearest free medic who carries the right kit. **Treat everyone who needs it** does so for all.
+- **Rest until healed** sends a character to a bed and gets it up again once it is well.
+- **Fetch** lists the implants in your storages for a missing limb; the character walks there and puts the chosen one on.
+
+Open it with **Ctrl+U** or the **CARE** button. It needs the Meitou interface.
+
+## Install
+
+1. Download the zip from the [latest release](https://github.com/luke1992/kenshi-health-overview/releases/latest).
+2. Extract it into Kenshi's `mods` folder, so that you get `mods/HealthOverview`, and enable the mod in the launcher.
+
+Made for MeitouClient 0.59.2. To build it yourself: `dotnet build src -c Release` (.NET 11 SDK) puts the DLL into `mod/HealthOverview`.
+
+## License
+
+[MIT](LICENSE): use, change and share it freely, keeping the credit to the author.
