@@ -18,8 +18,9 @@ or with **Ctrl+U**. It needs the Meitou interface.
 
 1. Download the zip from the [latest release](https://github.com/luke1992/kenshi-health-overview/releases/latest).
 2. Extract it into Kenshi's `mods` folder, so that you get `mods/HealthOverview`, and enable the mod in the launcher.
+3. Do the same with [Base Core](https://github.com/luke1992/kenshi-base-core), which it needs, and put that **above** it in the mod list.
 
-Made for MeitouClient 0.59.2. To build it yourself: `dotnet build src -c Release` (.NET 11 SDK) puts the DLL into `mod/HealthOverview`.
+Made for MeitouClient 0.59.2. To build it yourself: `dotnet build src -c Release` (.NET 11 SDK) puts the DLL into `mod/HealthOverview`. It needs Base Core's repository beside it, built first.
 
 ## License
 

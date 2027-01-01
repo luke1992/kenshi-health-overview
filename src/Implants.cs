@@ -1,5 +1,4 @@
 using System.Numerics;
-using ColonyWindow;
 using Meitou.Data.Fcs;
 using Meitou.Data.Gameplay.Bodies;
 using Meitou.Simulation;

@@ -1,5 +1,4 @@
 using System.Numerics;
-using ColonyWindow;
 using Meitou.Data.Ui;
 using Meitou.Game;
 using Meitou.Game.Host.Input;
@@ -50,7 +49,7 @@ sealed class HealthWindow(ModContext context)
     {
         _alerts = new(_colony, Warnings);
         _alerts.Register(context);
-        _colony.Start(_alerts.Look);
+        Colony.Start(_alerts.Look);
         _colony.AddPanel(WindowId, (canvas, player, _, r) => Draw(canvas, player, r));
         _colony.AddTab(Tab, Text.Of("Health"), Text.Of("Wounds and implants of all characters"), WindowId, () => _alerts.Count);
         context.AddKeyAction("toggle", "Health Overview", _ => Colony.Toggle(Tab), Binding.Of(Key.U).With(KeyModifiers.Ctrl));

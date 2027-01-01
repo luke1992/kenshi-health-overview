@@ -1,4 +1,3 @@
-using ColonyWindow;
 using Meitou.Simulation;
 using Meitou.Simulation.Items;
 using Meitou.Simulation.Player;
