@@ -303,7 +303,7 @@ sealed class HealthSystem : IPausedCommandHandler, ISnapshotSource, IModSaveData
                 Medics.Needs(cold)));
         }
 
-        return new(patients, _kits ??= [.. world.Players.Factions.Select(f => Kits.Of(world, f))]);
+        return new(patients, _kits ??= [.. world.Players.Factions.SelectMany(f => Kits.Of(world, f))]);
     }
 
     /// <summary>

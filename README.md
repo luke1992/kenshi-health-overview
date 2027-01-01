@@ -8,6 +8,8 @@ window, and the orders to get them well again.
 - **Rest until healed** sends a character to a bed and gets it up again once it is well.
 - **Warnings** when somebody is dying, badly wounded or starving, and when the kits run out.
 - **Fetch** lists the implants in your storages for a missing limb; the character walks there and puts the chosen one on.
+- **Several bases**: each outpost, and your houses in each town, is a base of its own. Choose one at the top of the window, or all. It shows the
+  characters that belong there (with [Job Manager](https://github.com/luke1992/kenshi-job-manager), else those nearest to it) and its kits.
 
 All my mods for the base share one window with a tab for each: open it with the **BASE** button at the bottom right,
 or with **Ctrl+U**. It needs the Meitou interface.

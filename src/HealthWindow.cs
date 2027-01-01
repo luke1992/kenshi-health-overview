@@ -83,13 +83,22 @@ sealed class HealthWindow(ModContext context)
         var starving = all.Where(a => a.Starving).ToList();
         if (starving.Count > 0) yield return ("starving", Text.Of("Starving: {1}", Names(starving)));
 
-        if (KitsOf(player) is { } kits && LowKits(kits, all) is { Length: > 0 } low) yield return ("kits", Text.Of("Running out of {1}", low));
+        var bases = Colony.All(player);
+        if (bases.Count < 2 && KitsOf(player, "") is { } kits && LowKits(kits, all) is { Length: > 0 } low) yield return ("kits", Text.Of("Running out of {1}", low));
+        var homes = player.Session.CurrentSnapshot.Extra<BasesView>()?.Homes;
+        foreach (var one in bases.Count < 2 ? [] : bases)
+            if (KitsOf(player, one.Key) is { } there && LowKits(there, [.. all.Where(a => homes?.GetValueOrDefault(a.Who.Id) == one.Key)]) is { Length: > 0 } few)
+                yield return ($"kits/{one.Key}", Text.Of("{1}: running out of {2}", one.Name, few));
     }
 
     static string Names(List<Row> rows) =>
         string.Join(", ", rows.Take(MostNames).Select(r => r.Who.Name)) + (rows.Count > MostNames ? Text.Of(" and {1} more", rows.Count - MostNames) : "");
 
-    static KitsView? KitsOf(PlayerInterface player) => player.Session.CurrentSnapshot.Extra<HealthView>()?.Kits.FirstOrDefault(k => k.Faction == player.Viewer.Faction);
+    /// <summary>
+    /// The kits in a base, "" for all.
+    /// </summary>
+    static KitsView? KitsOf(PlayerInterface player, string at) =>
+        player.Session.CurrentSnapshot.Extra<HealthView>()?.Kits.FirstOrDefault(k => k.Faction == player.Viewer.Faction && k.Base == at);
 
     /// <summary>
     /// The kits there are too few of: less than one for every four who may need it.
@@ -147,7 +156,7 @@ sealed class HealthWindow(ModContext context)
     {
         _player = player;
         float s = canvas.Scale, pad = 10f * s, gap = 8f * s, side = 340f * s, foot = 28f * s;
-        var all = Rows(_player);
+        var all = Rows(_player).FindAll(a => Colony.Shows(_player.Session.CurrentSnapshot, a.Who.Id));
         if (all.All(a => a.Who.Id != _chosen)) _chosen = all.OrderBy(a => a.Worst).FirstOrDefault()?.Who.Id ?? CharacterId.None;
 
         var body = new UiRect(r.X + pad, r.Y + pad, r.Width - pad * 2, r.Height - pad * 2);
@@ -187,7 +196,7 @@ sealed class HealthWindow(ModContext context)
         var needy = all.Where(a => a.NeedsCare).ToArray();
         string text = Text.Of("{1} characters: {2} need care, {3} down, {4} missing a limb", all.Count, needy.Length, all.Count(a => a.Body.Unconscious),
             all.Count(a => a.LacksLimb));
-        if (KitsOf(_player!) is { } kits)
+        if (KitsOf(_player!, Colony.Base) is { } kits)
         {
             string low = LowKits(kits, all);
             var at = new UiRect(r.X + r.Width - 460f * s, r.Y, 220f * s, r.Height);

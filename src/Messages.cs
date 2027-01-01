@@ -117,7 +117,7 @@ public sealed record PatientView(CharacterId Character, string Race, bool Robot,
 /// <summary>
 /// The medical kits of a player faction: first aid kits, splint kits, and repair kits for robots and robotic limbs.
 /// </summary>
-public sealed record KitsView(int Faction, int Aid, int Splint, int Robot);
+public sealed record KitsView(int Faction, string Base, int Aid, int Splint, int Robot);
 
 /// <summary>
 /// What the mod's window shows, published with each snapshot.
@@ -191,7 +191,11 @@ sealed class HealthViewCodec : ISnapshotExtraCodec<HealthView>
 
         writer.Write(view.Kits.Count);
         foreach (var kits in view.Kits)
-            foreach (int number in new[] { kits.Faction, kits.Aid, kits.Splint, kits.Robot }) writer.Write(number);
+        {
+            writer.Write(kits.Faction);
+            writer.Write(kits.Base);
+            foreach (int number in new[] { kits.Aid, kits.Splint, kits.Robot }) writer.Write(number);
+        }
     }
 
     static void Write(BinaryWriter writer, PartView view)
@@ -229,7 +233,7 @@ sealed class HealthViewCodec : ISnapshotExtraCodec<HealthView>
     public HealthView Read(BinaryReader reader) => new(Wire.ReadList(reader, r => new PatientView(Wire.ReadCharacter(r), r.ReadString(), r.ReadBoolean(),
         r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), Wire.ReadList(r, ReadPart), Wire.ReadList(r, ReadOffer),
         (Doing)r.ReadByte(), (Outcome)r.ReadByte(), r.ReadString(), r.ReadBoolean())),
-        Wire.ReadList(reader, r => new KitsView(r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32())));
+        Wire.ReadList(reader, r => new KitsView(r.ReadInt32(), r.ReadString(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32())));
 
     static PartView ReadPart(BinaryReader r)
     {

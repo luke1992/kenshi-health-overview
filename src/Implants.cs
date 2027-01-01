@@ -1,4 +1,5 @@
 using System.Numerics;
+using ColonyWindow;
 using Meitou.Data.Fcs;
 using Meitou.Data.Gameplay.Bodies;
 using Meitou.Simulation;
@@ -75,7 +76,7 @@ sealed class Implants(World world, PopulationData data)
             && item.WearableBy(cold.Race?.StringId, cold.Animal is not null) ? limb : -1;
 
     /// <summary>
-    /// The faction's open storages in range, nearest first. One the player forbids taking from is left alone.
+    /// The faction's open storages in range, nearest first, of its own base alone when it has one. One the player forbids taking from is left alone.
     /// </summary>
     IEnumerable<Machine> Stores(int slot, CharacterCold cold)
     {
@@ -85,7 +86,7 @@ sealed class Implants(World world, PopulationData data)
             .Where(m => m is { Storage: not null, Closed: false } && m.TakePriority != StoragePriority.Forbidden
                 && world.Buildings.Find(m.Site) is { Complete: true } site
                 && (site.Owner == cold.Faction || world.Players.OfCharacter(cold)?.Index == site.Owner)
-                && Vector3.DistanceSquared(m.Position, from) < ProductionSystem.JobRangeSq)
+                && Vector3.DistanceSquared(m.Position, from) < ProductionSystem.JobRangeSq && Bases.Serves(world, cold, m.Site))
             .OrderBy(m => Vector3.DistanceSquared(m.Position, from)).ThenBy(m => m.Site, StringComparer.Ordinal);
     }
 
