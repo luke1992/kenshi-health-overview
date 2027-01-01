@@ -29,6 +29,11 @@ sealed class HealthSystem : IPausedCommandHandler, ISnapshotSource, IModSaveData
     const int LookEvery = 15;
 
     /// <summary>
+    /// Ticks between two counts of the medical kits: five seconds of game time.
+    /// </summary>
+    const int CountEvery = 150;
+
+    /// <summary>
     /// The looks for a bed after a load before it gives up: ten seconds of game time.
     /// </summary>
     const int MaxTries = 20;
@@ -83,6 +88,11 @@ sealed class HealthSystem : IPausedCommandHandler, ISnapshotSource, IModSaveData
     /// </summary>
     HealthView? _view;
 
+    /// <summary>
+    /// The kits as last counted; null when that was too long ago.
+    /// </summary>
+    IReadOnlyList<KitsView>? _kits;
+
     /// <inheritdoc/>
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
     {
@@ -91,6 +101,7 @@ sealed class HealthSystem : IPausedCommandHandler, ISnapshotSource, IModSaveData
         foreach (var command in all) Apply(world, command);
 
         if (world.Tick % LookEvery == 0) _view = null;
+        if (world.Tick % CountEvery == 0) _kits = null;
         SeeThrough(world);
     }
 
@@ -292,7 +303,7 @@ sealed class HealthSystem : IPausedCommandHandler, ISnapshotSource, IModSaveData
                 Medics.Needs(cold)));
         }
 
-        return new(patients);
+        return new(patients, _kits ??= [.. world.Players.Factions.Select(f => Kits.Of(world, f))]);
     }
 
     /// <summary>
@@ -356,7 +367,7 @@ sealed class HealthSystem : IPausedCommandHandler, ISnapshotSource, IModSaveData
         if (version != SaveVersion) throw new InvalidDataException($"Health Overview save data of version {version}; this mod reads {SaveVersion}");
 
         _patients.Clear();
-        _view = null;
+        (_view, _kits) = (null, null);
 
         // One fetching sets out again from where it stands.
         for (int left = reader.ReadInt32(); left > 0; left--)

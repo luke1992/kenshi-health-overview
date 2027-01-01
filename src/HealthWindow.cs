@@ -1,5 +1,5 @@
 using System.Numerics;
-using HarmonyLib;
+using ColonyWindow;
 using Meitou.Data.Ui;
 using Meitou.Game;
 using Meitou.Game.Host.Input;
@@ -35,48 +35,73 @@ sealed class HealthWindow(ModContext context)
     static readonly ulong DetailScrollId = KitMotion.Id(Scope + 3);
 
     /// <summary>
-    /// The game's canvas the panels are drawn on, taken as it draws them: the mods' own has no lists or text boxes.
+    /// The place of the window's tab among those of all mods.
     /// </summary>
-    static KitCanvas? s_canvas;
+    const int Tab = 60;
 
+    readonly Colony _colony = new(context);
+    Alerts _alerts = null!;
     PlayerInterface? _player;
 
     /// <summary>
-    /// Registers the window and what opens it: Ctrl+U and a button under the jobs in the command dock.
+    /// Registers the window's tab, and Ctrl+U that opens it.
     /// </summary>
     public void Register()
     {
-        var draw = AccessTools.Method(typeof(ModHudHost), nameof(ModHudHost.DrawOpenPanels))
-            ?? throw new MissingMethodException(nameof(ModHudHost), nameof(ModHudHost.DrawOpenPanels));
-        context.Harmony.Patch(draw, new HarmonyMethod(typeof(HealthWindow), nameof(TakeCanvas)));
-
-        context.MeitouUi.AddPanel(WindowId, new(Text.Of("HEALTH"), 1240, 680), (_, _, r) => Draw(r));
-        context.MeitouUi.AddFieldAction(WindowId, Text.Of("Care"), _ => context.Interface.IsWindowOpen(WindowId), _ => Toggle(),
-            Text.Of("Wounds and implants of all characters"));
-        context.AddKeyAction("toggle", "Health Overview", _ => Toggle(), Binding.Of(Key.U).With(KeyModifiers.Ctrl));
-    }
-
-    static void TakeCanvas(KitCanvas canvas) => s_canvas = canvas;
-
-    void Toggle()
-    {
-        if (context.Interface.IsWindowOpen(WindowId)) context.Interface.CloseWindow(WindowId);
-        else context.Interface.OpenWindow(WindowId);
-    }
-
-    /// <summary>
-    /// The game's interface behind the mods' one.
-    /// </summary>
-    PlayerInterface? Player()
-    {
-        object? host = context.Interface._hub._host;
-        var field = host is null ? null : AccessTools.GetDeclaredFields(host.GetType()).Find(f => f.FieldType == typeof(PlayerInterface));
-
-        return field?.GetValue(host) as PlayerInterface;
+        _alerts = new(_colony, Warnings);
+        _alerts.Register(context);
+        _colony.Start(_alerts.Look);
+        _colony.AddPanel(WindowId, (canvas, player, _, r) => Draw(canvas, player, r));
+        _colony.AddTab(Tab, Text.Of("Health"), Text.Of("Wounds and implants of all characters"), WindowId, () => _alerts.Count);
+        context.AddKeyAction("toggle", "Health Overview", _ => Colony.Toggle(Tab), Binding.Of(Key.U).With(KeyModifiers.Ctrl));
     }
 
     void Say(CharacterId who, CareKind kind, OfferView? offer = null) =>
         _player!.Say(new Care(who, kind, offer?.Record ?? "", offer?.Level ?? 0, offer?.Site ?? "") { Tick = _player.Session.CommandTick });
+
+    #endregion
+
+    #region Warnings
+
+    /// <summary>
+    /// The most characters a warning names.
+    /// </summary>
+    const int MostNames = 4;
+
+    /// <summary>
+    /// The warnings, the most pressing first: who dies without help, who lies there badly wounded, who starves, and kits that run out.
+    /// </summary>
+    static IEnumerable<(string Key, string Text)> Warnings(PlayerInterface player)
+    {
+        var all = Rows(player);
+        foreach (var row in all.Where(a => a.Dying))
+            yield return ($"dying/{row.Who.Id}", row.Health.Medic.Length > 0 ? Text.Of("{1} is dying. {2} is on it", row.Who.Name, row.Health.Medic) : Text.Of("{1} is dying", row.Who.Name));
+
+        var wounded = all.Where(a => a is { Dying: false, Critical: true, NeedsCare: true, Health.Medic: "" }).ToList();
+        if (wounded.Count > 0) yield return ("wounded", Text.Of("Badly wounded and untreated: {1}", Names(wounded)));
+
+        var starving = all.Where(a => a.Starving).ToList();
+        if (starving.Count > 0) yield return ("starving", Text.Of("Starving: {1}", Names(starving)));
+
+        if (KitsOf(player) is { } kits && LowKits(kits, all) is { Length: > 0 } low) yield return ("kits", Text.Of("Running out of {1}", low));
+    }
+
+    static string Names(List<Row> rows) =>
+        string.Join(", ", rows.Take(MostNames).Select(r => r.Who.Name)) + (rows.Count > MostNames ? Text.Of(" and {1} more", rows.Count - MostNames) : "");
+
+    static KitsView? KitsOf(PlayerInterface player) => player.Session.CurrentSnapshot.Extra<HealthView>()?.Kits.FirstOrDefault(k => k.Faction == player.Viewer.Faction);
+
+    /// <summary>
+    /// The kits there are too few of: less than one for every four who may need it.
+    /// </summary>
+    static string LowKits(KitsView kits, List<Row> all)
+    {
+        int flesh = all.Count(a => !a.Health.Robot), metal = all.Count(a => a.Health.Robot || a.HasImplant);
+
+        return string.Join(", ", new[] { (Few(kits.Aid, flesh), Text.Of("first aid kits")), (Few(kits.Robot, metal), Text.Of("repair kits")) }.Where(k => k.Item1).Select(k => k.Item2));
+    }
+
+    static bool Few(int kits, int people) => kits * Kits.PeoplePerKit < people;
 
     #endregion
 
@@ -102,16 +127,25 @@ sealed class HealthWindow(ModContext context)
         public bool HasImplant => Health.Parts.Any(p => p.Part.Limb == LimbState.Replaced);
 
         /// <summary>
+        /// How badly it is wounded by the game's own measure: 2 gets worse without care, 3 is deadly.
+        /// </summary>
+        int Severity { get; } = HudPanels.WoundSeverity([.. Health.Parts.Select(p => p.Part)], Health.KoPoint);
+
+        public bool Dying => Severity == 3 || Health is { Blood: <= 0, Bleeding: > 0 };
+
+        public bool Critical => Severity == 2 || Health.Bleeding > 0 && Health.Blood < Health.Capacity * 0.4f;
+
+        public bool Starving => !Health.Robot && Body.Hunger < 1;
+
+        /// <summary>
         /// The lower the worse.
         /// </summary>
         public float Worst => MathF.Min(Body.WorstPart, Body.Blood) - (Body.Unconscious ? 10 : 0) - (NeedsCare ? 2 : 0);
     }
 
-    void Draw(UiRect r)
+    void Draw(KitCanvas canvas, PlayerInterface player, UiRect r)
     {
-        _player = Player();
-        if (s_canvas is not { } canvas || _player is null) return;
-
+        _player = player;
         float s = canvas.Scale, pad = 10f * s, gap = 8f * s, side = 340f * s, foot = 28f * s;
         var all = Rows(_player);
         if (all.All(a => a.Who.Id != _chosen)) _chosen = all.OrderBy(a => a.Worst).FirstOrDefault()?.Who.Id ?? CharacterId.None;
@@ -153,8 +187,18 @@ sealed class HealthWindow(ModContext context)
         var needy = all.Where(a => a.NeedsCare).ToArray();
         string text = Text.Of("{1} characters: {2} need care, {3} down, {4} missing a limb", all.Count, needy.Length, all.Count(a => a.Body.Unconscious),
             all.Count(a => a.LacksLimb));
+        if (KitsOf(_player!) is { } kits)
+        {
+            string low = LowKits(kits, all);
+            var at = new UiRect(r.X + r.Width - 460f * s, r.Y, 220f * s, r.Height);
+            KitParts.DrawText(canvas, Text.Of("Kits: {1} first aid, {2} splint, {3} repair", kits.Aid, kits.Splint, kits.Robot), at, 0, 12f * s,
+                low.Length > 0 ? canvas.Tokens.BadBright : canvas.Tokens.Main);
+            if (canvas.Input.Hovers(at))
+                canvas.Input.SetTooltip(at, low.Length > 0 ? Text.Of("In the storages and carried. Running out of {1}: less than one for every four who may need it", low) : Text.Of("In the storages and carried"));
+        }
+
         float button = 230f * s;
-        KitParts.DrawText(canvas, text, r with { Width = r.Width - button - 8f * s }, 0, 12f * s, canvas.Tokens.Main);
+        KitParts.DrawText(canvas, text, r with { Width = r.Width - 468f * s }, 0, 12f * s, canvas.Tokens.Main);
         if (canvas.ForgedButton(KitMotion.Id(Scope + 6), new(r.X + r.Width - button, r.Y, button, r.Height), Text.Of("Treat everyone who needs it"),
             disabled: needy.Length == 0, fontSize: 11.5f, uppercase: false, tooltip: Text.Of("Sends the nearest medic to each, the worst first")))
             foreach (var row in needy.OrderBy(a => a.Worst)) Say(row.Who.Id, CareKind.Treat);

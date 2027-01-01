@@ -6,9 +6,11 @@ window, and the orders to get them well again.
 - **Everyone at a glance**: condition, blood, hunger, and every body part with its wounds, lost limbs and implants.
 - **Treat** sends the nearest free medic who carries the right kit. **Treat everyone who needs it** does so for all.
 - **Rest until healed** sends a character to a bed and gets it up again once it is well.
+- **Warnings** when somebody is dying, badly wounded or starving, and when the kits run out.
 - **Fetch** lists the implants in your storages for a missing limb; the character walks there and puts the chosen one on.
 
-Open it with **Ctrl+U** or the **CARE** button. It needs the Meitou interface.
+All my mods for the base share one window with a tab for each: open it with the **BASE** button at the bottom right,
+or with **Ctrl+U**. It needs the Meitou interface.
 
 ## Install
 
